@@ -2,7 +2,44 @@
 import { supabase } from '@/app/integrations/supabase/client';
 import { User, Job, Application } from '@/types';
 
+const EDGE_FUNCTION_URL =
+  process.env.EXPO_PUBLIC_EDGE_FUNCTION_URL ||
+  `${supabase.supabaseUrl}/functions/v1/stripe-create-payment`;
+
 export class SupabaseApiService {
+  private getAnonKey() {
+    return (
+      supabase.supabaseKey ??
+      process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+      ''
+    );
+  }
+
+  private buildFunctionHeaders(session: { access_token: string }, hasBody = false) {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${session.access_token}`,
+      apikey: this.getAnonKey(),
+    };
+
+    if (hasBody) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    return headers;
+  }
+
+  private normalizeFunctionError(error: any) {
+    const errorMessage =
+      error?.context?.body?.error ||
+      error?.data?.error ||
+      error?.message ||
+      error?.context?.message ||
+      'Request failed';
+
+    return new Error(errorMessage);
+  }
+
   async sendVerificationEmail(email: string) {
     const { data, error } = await supabase.functions.invoke('send-verification-email', {
       body: { email },
@@ -81,10 +118,11 @@ export class SupabaseApiService {
     const { data, error } = await supabase.functions.invoke('stripe-create-connect-account', {
       headers: {
         Authorization: `Bearer ${session.access_token}`,
+        apikey: this.getAnonKey(),
       },
     });
     
-    if (error) throw error;
+    if (error) throw this.normalizeFunctionError(error);
     if (data?.error) throw new Error(data.error);
     
     return data;
@@ -97,10 +135,11 @@ export class SupabaseApiService {
     const { data, error } = await supabase.functions.invoke('stripe-check-account-status', {
       headers: {
         Authorization: `Bearer ${session.access_token}`,
+        apikey: this.getAnonKey(),
       },
     });
     
-    if (error) throw error;
+    if (error) throw this.normalizeFunctionError(error);
     if (data?.error) throw new Error(data.error);
     
     return data;
@@ -117,6 +156,8 @@ export class SupabaseApiService {
         body: { jobId },
         headers: {
           Authorization: `Bearer ${session.access_token}`,
+          apikey: this.getAnonKey(),
+          'Content-Type': 'application/json',
         },
       });
 
@@ -239,10 +280,11 @@ export class SupabaseApiService {
     const { data, error } = await supabase.functions.invoke('stream-get-token', {
       headers: {
         Authorization: `Bearer ${session.access_token}`,
+        apikey: this.getAnonKey(),
       },
     });
     
-    if (error) throw error;
+    if (error) throw this.normalizeFunctionError(error);
     if (data?.error) throw new Error(data.error);
     
     return data;
@@ -256,10 +298,12 @@ export class SupabaseApiService {
       body: { jobId, posterUserId, workerUserId },
       headers: {
         Authorization: `Bearer ${session.access_token}`,
+        apikey: this.getAnonKey(),
+        'Content-Type': 'application/json',
       },
     });
     
-    if (error) throw error;
+    if (error) throw this.normalizeFunctionError(error);
     if (data?.error) throw new Error(data.error);
     
     return data;
@@ -279,10 +323,12 @@ export class SupabaseApiService {
       body: params,
       headers: {
         Authorization: `Bearer ${session.access_token}`,
+        apikey: this.getAnonKey(),
+        'Content-Type': 'application/json',
       },
     });
     
-    if (error) throw error;
+    if (error) throw this.normalizeFunctionError(error);
     if (data?.error) throw new Error(data.error);
     
     return data;
@@ -883,3 +929,72 @@ export class SupabaseApiService {
 }
 
 export const supabaseApi = new SupabaseApiService();
+
+/**
+ * createPaymentForJob
+ * Params:
+ *  - amount: number (required) amount in cents (integer)
+ *  - payment_method: string (required) Stripe PaymentMethod id (pm_...)
+ *  - currency?: string (default 'usd')
+ *  - jobId?: string (optional, for your bookkeeping)
+ *  - description?: string (optional)
+ *
+ * Returns: parsed JSON from edge function (e.g., { id, status })
+ */
+export async function createPaymentForJob(params: {
+  amount: number;
+  payment_method: string;
+  currency?: string;
+  jobId?: string;
+  description?: string;
+}) {
+  const { amount, payment_method, currency = 'usd', jobId, description } = params;
+
+  if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
+    throw new Error('Invalid amount: must be a positive integer representing cents.');
+  }
+
+  if (!payment_method || !payment_method.startsWith('pm_')) {
+    throw new Error('Invalid payment_method: must be a Stripe PaymentMethod id (pm_...).');
+  }
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) {
+    throw new Error(`Failed to get session: ${sessionError.message}`);
+  }
+
+  const session = sessionData.session;
+  if (!session?.access_token) {
+    throw new Error('User not authenticated');
+  }
+
+  const body = {
+    amount,
+    currency,
+    payment_method,
+    jobId,
+    description,
+  };
+
+  const res = await fetch(EDGE_FUNCTION_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${session.access_token}`,
+      apikey:
+        supabase.supabaseKey ??
+        process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+        process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+        '',
+    },
+    body: JSON.stringify(body),
+  });
+
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) {
+    const errMsg = payload?.error ?? `Edge function returned status ${res.status}`;
+    throw new Error(errMsg);
+  }
+
+  return payload;
+}

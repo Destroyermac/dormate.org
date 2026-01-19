@@ -10,9 +10,13 @@ console.log('🔧 Platform:', Platform.OS);
 // PHASE 2 — ENV PARITY CHECK (CRITICAL)
 // Hardcoded values as fallback (from your project)
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || "https://uzsiydgppjhoezgnvolo.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6c2l5ZGdwcGpob2V6Z252b2xvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU2Mzc2NTgsImV4cCI6MjA4MTIxMzY1OH0.Uf8aNcpfGYksaz2t7t9ejvTLot_6EBNrZD4Q4E2sMnc";
+const SUPABASE_PUBLISHABLE_KEY =
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV6c2l5ZGdwcGpob2V6Z252b2xvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU2Mzc2NTgsImV4cCI6MjA4MTIxMzY1OH0.Uf8aNcpfGYksaz2t7t9ejvTLot_6EBNrZD4Q4E2sMnc";
 
 console.log('🔧 ENV CHECK - process.env.EXPO_PUBLIC_SUPABASE_URL:', process.env.EXPO_PUBLIC_SUPABASE_URL ? '✅ SET' : '❌ UNDEFINED');
+console.log('🔧 ENV CHECK - process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY:', process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ? '✅ SET' : '❌ UNDEFINED');
 console.log('🔧 ENV CHECK - process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY:', process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ? '✅ SET' : '❌ UNDEFINED');
 console.log('🔧 FINAL - SUPABASE_URL:', SUPABASE_URL ? '✅ SET' : '❌ UNDEFINED');
 console.log('🔧 FINAL - SUPABASE_KEY:', SUPABASE_PUBLISHABLE_KEY ? '✅ SET' : '❌ UNDEFINED');

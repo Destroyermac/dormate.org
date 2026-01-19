@@ -189,8 +189,23 @@ export default function Settings() {
           onPress: async () => {
             try {
               console.log('🗑️ Deleting account...');
+              const { data: { session } } = await supabase.auth.getSession();
+              if (!session) {
+                Alert.alert('Error', 'You must be signed in to delete your account.');
+                return;
+              }
+
               const { error: fnError } = await supabase.functions.invoke('delete-user-data', {
                 body: { userId: user?.id },
+                headers: {
+                  Authorization: `Bearer ${session.access_token}`,
+                  apikey:
+                    supabase.supabaseKey ??
+                    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+                    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+                    '',
+                  'Content-Type': 'application/json',
+                },
               });
 
               if (fnError) {

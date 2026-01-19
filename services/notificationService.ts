@@ -182,6 +182,12 @@ export class NotificationService {
         body: params,
         headers: {
           Authorization: `Bearer ${session.access_token}`,
+          apikey:
+            supabase.supabaseKey ??
+            process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+            process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+            '',
+          'Content-Type': 'application/json',
         },
       });
 
